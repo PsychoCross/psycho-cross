@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Psycho Cross — Script Vault</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700;900&family=Cinzel:wght@400;600;700&family=IM+Fell+English:ital@0;1&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --black: #020204;
+    --deep: #07050f;
+    --void: #0d0a1a;
+    --crimson: #8b0000;
+    --blood: #c0001a;
+    --glow: #ff1a2e;
+    --pale: #d4c5e2;
+    --ghost: #b8a9cc;
+    --mist: #6b5a80;
+    --silver: #c9c0d4;
+    --dim: #3a2e4a;
+    --arcane: #5c0a8a;
+    --rune: #9b59b6;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html { scroll-behavior:smooth; }
+  body {
+    background:var(--black);
+    color:var(--pale);
+    font-family:'IM Fell English',serif;
+    cursor:none;
+    overflow-x:hidden;
+    min-height:100vh;
+  }
+
+  /* ─── LOADING ─── */
+  #loadingScreen {
+    position:fixed; inset:0; z-index:10000;
+    background:#020204;
+    display:flex; flex-direction:column;
+    align-items:center; justify-content:center;
+    transition:opacity 1.2s ease, visibility 1.2s ease;
+  }
+  #loadingScreen.hidden { opacity:0; visibility:hidden; pointer-events:none; }
+  .ls-sigil-wrap { position:relative; width:200px; height:200px; margin-bottom:32px; }
+  .ls-outer { width:200px; height:200px; animation:lsSpin 12s linear infinite; filter:drop-shadow(0 0 20px rgba(139,0,0,.9)) drop-shadow(0 0 50px rgba(192,0,26,.4)); }
+  .ls-mid { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; }
+  .ls-mid svg { width:120px; height:120px; animation:lsSpin 8s linear infinite reverse; filter:drop-shadow(0 0 12px var(--arcane)); }
+  .ls-inner-wrap { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; }
+  .ls-inner { width:60px; height:60px; animation:lsSpin 4s linear infinite; filter:drop-shadow(0 0 8px var(--blood)); }
+  .ls-eye {
+    position:absolute; top:50%; left:50%;
+    transform:translate(-50%,-50%);
+    width:22px; height:22px;
+    background:radial-gradient(circle at 35% 35%, #ff2a3e 0%, #8b0000 60%, #000 100%);
+    border-radius:50%;
+    box-shadow:0 0 14px var(--glow), 0 0 36px var(--blood), 0 0 60px rgba(139,0,0,.3);
+    animation:lsPulse 1.8s ease-in-out infinite;
+  }
+  @keyframes lsSpin { to { transform:rotate(360deg); } }
+  @keyframes lsPulse {
+    0%,100%{ transform:translate(-50%,-50%) scale(1); box-shadow:0 0 14px var(--glow),0 0 36px var(--blood); }
+    50%{ transform:translate(-50%,-50%) scale(1.5); box-shadow:0 0 28px var(--glow),0 0 70px var(--blood),0 0 100px rgba(139,0,0,.2); }
+  }
+  .ls-title { font-family:'Cinzel Decorative',cursive; font-size:22px; font-weight:900; letter-spacing:8px; color:var(--pale); text-shadow:0 0 40px rgba(192,0,26,.6); margin-bottom:6px; animation:lsFadeUp 1s ease both .2s; }
+  .ls-sub { font-family:'Share Tech Mono',monospace; font-size:10px; letter-spacing:6px; color:var(--crimson); text-transform:uppercase; animation:lsFadeUp 1s ease both .5s; margin-bottom:36px; }
+  .ls-bar-wrap { width:220px; height:1px; background:rgba(139,0,0,.2); animation:lsFadeUp 1s ease both .7s; }
+  .ls-bar { height:100%; width:0%; background:linear-gradient(to right,transparent,var(--blood),var(--glow)); box-shadow:0 0 10px var(--glow); position:relative; transition:width .04s linear; }
+  .ls-bar::after { content:''; position:absolute; right:0; top:50%; transform:translateY(-50%); width:5px; height:5px; border-radius:50%; background:var(--glow); box-shadow:0 0 8px var(--glow),0 0 20px var(--glow); }
+  .ls-percent { font-family:'Share Tech Mono',monospace; font-size:10px; color:var(--mist); letter-spacing:3px; margin-top:12px; text-align:center; animation:lsFadeUp 1s ease both .7s; }
+  .ls-rune { position:absolute; pointer-events:none; font-family:'IM Fell English',serif; color:var(--crimson); opacity:0; animation:lsRuneFloat linear infinite; }
+  @keyframes lsRuneFloat {
+    0%{ opacity:0; transform:translateY(20px) rotate(0deg); }
+    15%{ opacity:.4; }
+    85%{ opacity:.1; }
+    100%{ opacity:0; transform:translateY(-120px) rotate(20deg); }
+  }
+  @keyframes lsFadeUp { from{opacity:0;transform:translateY(14px)} to{opacity:1;transform:translateY(0)} }
+  .ls-scan { position:absolute; inset:0; background:linear-gradient(transparent 50%, rgba(139,0,0,.03) 50%); background-size:100% 4px; pointer-events:none; animation:scanMove 8s linear infinite; }
+  @keyframes scanMove { 0%{background-position:0 0} 100%{background-position:0 100%} }
+
+  /* ─── CURSOR ─── */
+  .cursor { position:fixed; width:14px; height:14px; background:var(--glow); border-radius:50%; pointer-events:none; z-index:9999; transform:translate(-50%,-50%); box-shadow:0 0 14px var(--glow),0 0 32px var(--blood),0 0 60px rgba(255,26,46,.2); mix-blend-mode:screen; transition:transform .1s; }
+  .cursor-trail { position:fixed; width:44px; height:44px; border:1px solid rgba(139,0,0,.6); border-radius:50%; pointer-events:none; z-index:9998; transform:translate(-50%,-50%); transition:left .12s ease-out,top .12s ease-out; opacity:.5; }
+  .cursor-trail::before { content:''; position:absolute; inset:6px; border:1px solid rgba(139,0,0,.2); border-radius:50%; }
+
+  /* ─── BACKGROUND ─── */
+  .bg-noise { position:fixed; inset:0; background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.05'/%3E%3C/svg%3E"); pointer-events:none; z-index:0; opacity:.5; }
+  .bg-vignette { position:fixed; inset:0; background:radial-gradient(ellipse at center,transparent 30%,rgba(0,0,0,.97) 100%); pointer-events:none; z-index:0; }
+  .bg-hex { position:fixed; inset:0; opacity:.025; pointer-events:none; z-index:0; background-image: repeating-linear-gradient(60deg,#8b0000 0,#8b0000 1px,transparent 0,transparent 50%), repeating-linear-gradient(120deg,#8b0000 0,#8b0000 1px,transparent 0,transparent 50%), repeating-linear-gradient(180deg,#8b0000 0,#8b0000 1px,transparent 0,transparent 50%); background-size:40px 70px; }
+  .bg-sigil { position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); width:800px; height:800px; opacity:.04; pointer-events:none; z-index:0; animation:rotateSigil 90s linear infinite; }
+  .bg-sigil2 { position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); width:500px; height:500px; opacity:.03; pointer-events:none; z-index:0; animation:rotateSigil 50s linear infinite reverse; }
+  @keyframes rotateSigil { from{transform:translate(-50%,-50%) rotate(0deg)} to{transform:translate(-50%,-50%) rotate(360deg)} }
+
+  /* Scan line overlay */
+  .scan-lines { position:fixed; inset:0; pointer-events:none; z-index:1; background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.08) 2px,rgba(0,0,0,.08) 4px); }
+
+  #rainCanvas { position:fixed; inset:0; pointer-events:none; z-index:1; }
+
+  /* ─── NAV ─── */
+  nav { position:fixed; top:0; left:0; right:0; z-index:100; display:flex; align-items:center; justify-content:space-between; padding:14px 28px; background:linear-gradient(to bottom,rgba(2,2,4,.99) 0%,rgba(2,2,4,.8) 70%,transparent 100%); border-bottom:1px solid rgba(139,0,0,.25); backdrop-filter:blur(8px); }
+  nav::after { content:''; position:absolute; bottom:0; left:0; right:0; height:1px; background:linear-gradient(to right,transparent,rgba(139,0,0,.6),rgba(192,0,26,.4),rgba(139,0,0,.6),transparent); }
+  .nav-logo { display:flex; align-items:center; gap:12px; text-decoration:none; }
+  .logo-svg { width:46px; height:46px; filter:drop-shadow(0 0 8px var(--blood)) drop-shadow(0 0 22px rgba(139,0,0,.5)); transition:filter .4s; }
+  .nav-logo:hover .logo-svg { filter:drop-shadow(0 0 16px var(--glow)) drop-shadow(0 0 40px var(--blood)); }
+  .logo-text { font-family:'Cinzel Decorative',cursive; font-size:18px; font-weight:900; color:var(--pale); letter-spacing:4px; text-shadow:0 0 20px rgba(192,0,26,.6); line-height:1.1; }
+  .logo-text span { display:block; font-size:10px; letter-spacing:7px; color:var(--mist); font-weight:400; }
+  .nav-right { display:flex; align-items:center; gap:16px; }
+  .yt-btn { display:flex; align-items:center; justify-content:center; width:36px; height:36px; background:rgba(139,0,0,.15); border:1px solid rgba(139,0,0,.4); border-radius:3px; text-decoration:none; transition:all .3s; }
+  .yt-btn:hover { background:rgba(192,0,26,.35); border-color:var(--glow); box-shadow:0 0 16px var(--blood); }
+  .yt-btn svg { width:20px; height:20px; fill:#ff4444; }
+  .hamburger { background:none; border:none; cursor:none; display:flex; flex-direction:column; gap:5px; padding:6px; }
+  .hamburger span { display:block; width:26px; height:1.5px; background:var(--pale); transition:all .3s; transform-origin:left; }
+  .hamburger:hover span { background:var(--glow); box-shadow:0 0 8px var(--glow); }
+  .hamburger.open span:nth-child(1){transform:rotate(40deg) scaleX(.85)}
+  .hamburger.open span:nth-child(2){opacity:0;transform:scaleX(0)}
+  .hamburger.open span:nth-child(3){transform:rotate(-40deg) scaleX(.85)}
+
+  /* ─── SIDE MENU ─── */
+  .side-menu { position:fixed; top:0; right:-340px; width:300px; height:100vh; background:linear-gradient(135deg,rgba(7,5,15,.99),rgba(13,10,26,.99)); border-left:1px solid rgba(139,0,0,.35); z-index:200; transition:right .45s cubic-bezier(.77,0,.175,1); padding:90px 32px 40px; display:flex; flex-direction:column; gap:4px; box-shadow:-20px 0 80px rgba(0,0,0,.9); }
+  .side-menu::before { content:''; position:absolute; top:0; right:0; width:1px; height:100%; background:linear-gradient(to bottom,transparent,rgba(139,0,0,.6),rgba(192,0,26,.4),rgba(139,0,0,.6),transparent); }
+  .side-menu.open { right:0; }
+  .side-menu a { font-family:'Cinzel',serif; font-size:12px; font-weight:700; letter-spacing:5px; color:var(--mist); text-decoration:none; padding:18px 0; border-bottom:1px solid rgba(139,0,0,.1); transition:all .35s; text-transform:uppercase; display:flex; align-items:center; gap:14px; cursor:none; position:relative; overflow:hidden; }
+  .side-menu a::before { content:'✦'; color:var(--crimson); opacity:0; transition:all .35s; font-size:12px; transform:translateX(-10px); }
+  .side-menu a::after { content:''; position:absolute; bottom:0; left:0; width:0; height:1px; background:linear-gradient(to right,var(--crimson),transparent); transition:width .4s; }
+  .side-menu a:hover { color:var(--pale); padding-left:12px; text-shadow:0 0 20px rgba(192,0,26,.4); }
+  .side-menu a:hover::before { opacity:1; transform:translateX(0); }
+  .side-menu a:hover::after { width:100%; }
+  .menu-overlay { position:fixed; inset:0; background:rgba(0,0,0,.75); z-index:190; opacity:0; pointer-events:none; transition:opacity .4s; backdrop-filter:blur(3px); }
+  .menu-overlay.open { opacity:1; pointer-events:all; }
+
+  /* ─── PAGES ─── */
+  .page { display:none; position:relative; z-index:2; }
+  .page.active { display:block; animation:pageIn .5s ease both; }
+  @keyframes pageIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+
+  /* ─── HERO ─── */
+  .hero { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:110px 24px 28px; position:relative; }
+  .hero::before { content:''; position:absolute; top:0; left:50%; transform:translateX(-50%); width:1px; height:80px; background:linear-gradient(to bottom,transparent,rgba(139,0,0,.6)); }
+  .hero-eyebrow { font-family:'Share Tech Mono',monospace; font-size:11px; letter-spacing:9px; color:var(--crimson); text-transform:uppercase; margin-bottom:16px; animation:fadeUp 1s ease both .3s; }
+  .hero-title {
+    font-family:'Cinzel Decorative',cursive;
+    font-size:clamp(40px,9vw,90px);
+    font-weight:900;
+    line-height:.88;
+    color:var(--pale);
+    text-shadow:0 0 60px rgba(192,0,26,.5),0 0 120px rgba(139,0,0,.25),2px 2px 0 rgba(0,0,0,.9);
+    animation:fadeUp 1s ease both .5s, titleGlow 4s ease-in-out infinite 2s;
+    margin-bottom:14px;
+    position:relative;
+  }
+  @keyframes titleGlow {
+    0%,100%{ text-shadow:0 0 60px rgba(192,0,26,.5),0 0 120px rgba(139,0,0,.25); }
+    50%{ text-shadow:0 0 80px rgba(192,0,26,.7),0 0 160px rgba(139,0,0,.4),0 0 240px rgba(139,0,0,.1); }
+  }
+  .hero-sub { font-family:'IM Fell English',serif; font-style:italic; font-size:17px; color:var(--mist); letter-spacing:3px; animation:fadeUp 1s ease both .7s; margin-bottom:28px; }
+  .hero-rune-row { display:flex; gap:20px; justify-content:center; margin-bottom:28px; animation:fadeUp 1s ease both .9s; }
+  .hero-rune { font-family:'IM Fell English',serif; font-size:18px; color:var(--crimson); opacity:.5; animation:runeHover 3s ease-in-out infinite; }
+  .hero-rune:nth-child(2){ animation-delay:.4s; }
+  .hero-rune:nth-child(3){ animation-delay:.8s; }
+  .hero-rune:nth-child(4){ animation-delay:1.2s; }
+  .hero-rune:nth-child(5){ animation-delay:1.6s; }
+  @keyframes runeHover { 0%,100%{opacity:.35;transform:translateY(0)} 50%{opacity:.7;transform:translateY(-4px)} }
+
+  /* ─── SEARCH ─── */
+  .search-container { width:100%; max-width:720px; display:flex; flex-direction:column; gap:10px; animation:fadeUp 1s ease both 1s; margin-bottom:6px; }
+  .search-wrap { position:relative; }
+  .search-wrap svg { position:absolute; left:16px; top:50%; transform:translateY(-50%); width:15px; height:15px; fill:none; stroke:var(--mist); stroke-width:2; pointer-events:none; transition:stroke .3s; }
+  .search-input { width:100%; background:rgba(13,10,26,.95); border:1px solid rgba(139,0,0,.35); border-radius:1px; padding:13px 16px 13px 46px; font-family:'Share Tech Mono',monospace; font-size:13px; color:var(--pale); outline:none; transition:all .4s; letter-spacing:1.5px; position:relative; }
+  .search-input::placeholder { color:var(--mist); }
+  .search-input:focus { border-color:var(--blood); box-shadow:0 0 30px rgba(139,0,0,.25),inset 0 0 14px rgba(139,0,0,.04); }
+  .search-wrap:focus-within svg { stroke:var(--blood); }
+
+  .inline-filters { display:flex; gap:0; flex-wrap:wrap; align-items:center; justify-content:center; background:rgba(7,5,15,.85); border:1px solid rgba(139,0,0,.2); border-radius:1px; overflow:hidden; }
+  .inline-filter-group { display:flex; align-items:center; gap:10px; padding:9px 18px; }
+  .inline-filter-group + .inline-filter-group { border-left:1px solid rgba(139,0,0,.2); }
+  .custom-label { font-family:'Share Tech Mono',monospace; font-size:10px; letter-spacing:3px; color:var(--crimson); text-transform:uppercase; white-space:nowrap; }
+  .toggle-group { display:flex; gap:5px; }
+  .toggle-opt { padding:5px 12px; border:1px solid rgba(107,90,128,.25); border-radius:1px; background:transparent; color:var(--mist); font-family:'Share Tech Mono',monospace; font-size:10px; letter-spacing:1px; cursor:none; transition:all .25s; }
+  .toggle-opt:hover { border-color:rgba(139,0,0,.4); color:var(--ghost); }
+  .toggle-opt.active { background:rgba(139,0,0,.25); border-color:var(--crimson); color:var(--pale); box-shadow:0 0 8px rgba(139,0,0,.2); }
+
+  /* ─── DIVIDER ─── */
+  .divider { position:relative; z-index:2; display:flex; align-items:center; gap:20px; padding:0 48px; margin:16px 0; }
+  .divider-line { flex:1; height:1px; background:linear-gradient(to right,transparent,rgba(139,0,0,.5),transparent); }
+  .divider-symbol { font-size:18px; color:var(--crimson); text-shadow:0 0 12px rgba(139,0,0,.7); animation:symbolPulse 3s ease-in-out infinite; }
+  @keyframes symbolPulse { 0%,100%{text-shadow:0 0 12px rgba(139,0,0,.7)} 50%{text-shadow:0 0 24px rgba(192,0,26,.9),0 0 40px rgba(139,0,0,.4)} }
+
+  /* ─── SCRIPTS ─── */
+  .scripts-section { position:relative; z-index:2; padding:14px 28px 80px; max-width:1440px; margin:0 auto; }
+  .section-label { font-family:'Share Tech Mono',monospace; font-size:10px; letter-spacing:7px; color:var(--crimson); text-transform:uppercase; margin-bottom:22px; display:flex; align-items:center; gap:14px; }
+  .section-label::after { content:''; flex:1; height:1px; background:linear-gradient(to right,rgba(139,0,0,.5),transparent); }
+  .scripts-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(330px,1fr)); gap:22px; }
+
+  /* ─── CARD ─── */
+  .script-card {
+    background:linear-gradient(135deg,rgba(13,10,26,.97),rgba(7,5,15,.99));
+    border:1px solid rgba(107,90,128,.18);
+    border-radius:1px;
+    overflow:hidden;
+    transition:all .45s cubic-bezier(.23,1,.32,1);
+    position:relative;
+    cursor:none;
+  }
+  .script-card::before {
+    content:'';
+    position:absolute; top:0; left:0; right:0; height:2px;
+    background:linear-gradient(to right,transparent,var(--crimson),var(--blood),transparent);
+    opacity:0; transition:opacity .4s;
+  }
+  .script-card::after {
+    content:'';
+    position:absolute; inset:0;
+    background:radial-gradient(ellipse at 50% 0%, rgba(139,0,0,.08) 0%, transparent 70%);
+    opacity:0; transition:opacity .4s;
+    pointer-events:none;
+  }
+  .script-card:hover { border-color:rgba(139,0,0,.45); transform:translateY(-6px) scale(1.01); box-shadow:0 24px 70px rgba(0,0,0,.85),0 0 40px rgba(139,0,0,.12),0 0 2px rgba(192,0,26,.3); }
+  .script-card:hover::before { opacity:1; }
+  .script-card:hover::after { opacity:1; }
+  .card-video-wrap { position:relative; aspect-ratio:16/9; overflow:hidden; cursor:none; }
+  .card-video-wrap img { width:100%; height:100%; object-fit:cover; transition:transform .6s ease, filter .4s; filter:brightness(.8) saturate(.7); }
+  .script-card:hover .card-video-wrap img { transform:scale(1.06); filter:brightness(.9) saturate(.9); }
+  .play-overlay { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,.35); transition:background .35s; }
+  .script-card:hover .play-overlay { background:rgba(0,0,0,.15); }
+  .play-icon { width:54px; height:54px; background:rgba(139,0,0,.65); border:2px solid rgba(192,0,26,.8); border-radius:50%; display:flex; align-items:center; justify-content:center; transition:all .35s; backdrop-filter:blur(6px); box-shadow:0 0 24px rgba(139,0,0,.5),inset 0 0 10px rgba(192,0,26,.2); }
+  .script-card:hover .play-icon { background:rgba(192,0,26,.85); box-shadow:0 0 40px rgba(192,0,26,.8),inset 0 0 14px rgba(255,26,46,.3); transform:scale(1.12); }
+  .play-icon svg { width:18px; height:18px; fill:white; margin-left:3px; }
+  .card-badge { position:absolute; top:10px; right:10px; background:rgba(139,0,0,.88); border:1px solid rgba(192,0,26,.6); border-radius:1px; padding:3px 9px; font-family:'Share Tech Mono',monospace; font-size:9px; letter-spacing:2px; color:var(--pale); text-transform:uppercase; backdrop-filter:blur(6px); }
+  .card-badge.free { background:rgba(0,70,0,.88); border-color:rgba(0,140,0,.6); }
+  .card-badge.latest { background:rgba(55,0,90,.88); border-color:rgba(140,0,220,.6); }
+  .card-body { padding:20px 18px 14px; }
+  .card-title { font-family:'Cinzel',serif; font-size:14px; font-weight:700; color:var(--pale); letter-spacing:1.5px; margin-bottom:7px; line-height:1.3; transition:color .3s,text-shadow .3s; }
+  .script-card:hover .card-title { color:#fff; text-shadow:0 0 20px rgba(192,0,26,.3); }
+  .card-desc { font-family:'IM Fell English',serif; font-style:italic; font-size:13px; color:var(--mist); line-height:1.7; margin-bottom:14px; }
+  .card-tags { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:14px; }
+  .card-tag { font-family:'Share Tech Mono',monospace; font-size:8px; letter-spacing:1.5px; color:var(--mist); background:rgba(107,90,128,.08); border:1px solid rgba(107,90,128,.18); border-radius:1px; padding:3px 9px; text-transform:uppercase; transition:all .25s; }
+  .script-card:hover .card-tag { border-color:rgba(139,0,0,.3); color:var(--ghost); }
+  .card-footer { display:flex; align-items:center; justify-content:space-between; padding:12px 18px; border-top:1px solid rgba(107,90,128,.1); }
+  .card-meta { font-family:'Share Tech Mono',monospace; font-size:9px; color:var(--dim); letter-spacing:1px; }
+  .open-btn { background:rgba(139,0,0,.18); border:1px solid rgba(139,0,0,.45); border-radius:1px; padding:8px 18px; font-family:'Share Tech Mono',monospace; font-size:10px; letter-spacing:3px; color:var(--ghost); cursor:none; transition:all .35s; text-transform:uppercase; position:relative; overflow:hidden; }
+  .open-btn::before { content:''; position:absolute; inset:0; background:linear-gradient(to right,transparent,rgba(192,0,26,.2),transparent); transform:translateX(-100%); transition:transform .4s; }
+  .open-btn:hover { background:rgba(192,0,26,.3); border-color:var(--blood); color:var(--pale); box-shadow:0 0 18px rgba(139,0,0,.4); }
+  .open-btn:hover::before { transform:translateX(100%); }
+
+  /* ─── SHARE BUTTON ─── */
+  .share-btn { background:rgba(55,0,90,.18); border:1px solid rgba(140,0,220,.3); border-radius:1px; padding:8px 14px; font-family:'Share Tech Mono',monospace; font-size:9px; letter-spacing:2px; color:var(--mist); cursor:none; transition:all .35s; text-transform:uppercase; }
+  .share-btn:hover { background:rgba(140,0,220,.25); border-color:rgba(160,0,255,.6); color:var(--pale); box-shadow:0 0 14px rgba(92,10,138,.5); }
+  .share-btn.copied { background:rgba(0,80,0,.3); border-color:rgba(0,180,0,.5); color:#90ee90; }
+
+  /* ─── SCRIPT DETAIL ─── */
+  .script-page { position:fixed; inset:0; z-index:500; background:rgba(2,2,4,.98); display:flex; flex-direction:column; transform:translateX(100%); transition:transform .55s cubic-bezier(.77,0,.175,1); overflow-y:auto; }
+  .script-page::before { content:''; position:fixed; top:0; left:0; right:0; height:3px; background:linear-gradient(to right,transparent,var(--arcane),var(--crimson),var(--blood),var(--crimson),var(--arcane),transparent); opacity:0; transition:opacity .3s .3s; z-index:10; }
+  .script-page.open { transform:translateX(0); }
+  .script-page.open::before { opacity:1; }
+  .script-page-nav { position:sticky; top:0; background:rgba(2,2,4,.99); border-bottom:1px solid rgba(139,0,0,.25); padding:15px 28px; display:flex; align-items:center; gap:16px; z-index:10; backdrop-filter:blur(10px); }
+  .script-page-nav::after { content:''; position:absolute; bottom:0; left:0; right:0; height:1px; background:linear-gradient(to right,transparent,rgba(139,0,0,.5),transparent); }
+  .back-btn { background:none; border:none; color:var(--mist); font-family:'Share Tech Mono',monospace; font-size:11px; letter-spacing:2px; cursor:none; display:flex; align-items:center; gap:8px; transition:all .3s; text-transform:uppercase; padding:6px 10px; border:1px solid transparent; border-radius:1px; }
+  .back-btn:hover { color:var(--pale); border-color:rgba(139,0,0,.3); background:rgba(139,0,0,.1); }
+  .back-btn svg { width:15px; height:15px; stroke:currentColor; fill:none; stroke-width:2; }
+  .script-page-content { max-width:880px; margin:0 auto; padding:52px 28px 90px; width:100%; }
+  .sp-title { font-family:'Cinzel Decorative',cursive; font-size:clamp(26px,5vw,50px); font-weight:700; color:var(--pale); text-shadow:0 0 40px rgba(139,0,0,.4); margin-bottom:18px; line-height:1.1; }
+  .sp-badge-row { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:32px; align-items:center; }
+  .sp-share-wrap { margin-left:auto; }
+  .sp-desc { font-family:'IM Fell English',serif; font-size:17px; color:var(--ghost); line-height:1.85; margin-bottom:40px; border-left:2px solid var(--crimson); padding-left:22px; position:relative; }
+  .sp-desc::before { content:''; position:absolute; left:-1px; top:0; bottom:0; width:1px; background:linear-gradient(to bottom,transparent,var(--glow),transparent); animation:descLine 3s ease-in-out infinite; }
+  @keyframes descLine { 0%,100%{opacity:.4} 50%{opacity:1} }
+  .sp-features { margin-bottom:40px; }
+  .sp-features-title { font-family:'Cinzel',serif; font-size:11px; letter-spacing:5px; color:var(--crimson); text-transform:uppercase; margin-bottom:18px; display:flex; align-items:center; gap:12px; }
+  .sp-features-title::after { content:''; flex:1; height:1px; background:linear-gradient(to right,rgba(139,0,0,.4),transparent); }
+  .sp-features ul { list-style:none; display:flex; flex-direction:column; gap:8px; }
+  .sp-features li { font-family:'IM Fell English',serif; font-size:14px; color:var(--ghost); display:flex; align-items:flex-start; gap:12px; padding:12px 16px; background:rgba(7,5,15,.7); border:1px solid rgba(107,90,128,.12); border-left:2px solid rgba(139,0,0,.4); transition:all .3s; }
+  .sp-features li:hover { border-left-color:var(--crimson); background:rgba(13,10,26,.8); padding-left:22px; }
+  .sp-features li::before { content:'✦'; color:var(--crimson); font-size:9px; margin-top:3px; flex-shrink:0; }
+  .script-box { background:rgba(4,3,8,.99); border:1px solid rgba(139,0,0,.28); border-radius:1px; overflow:hidden; margin-bottom:28px; box-shadow:0 0 40px rgba(0,0,0,.6),inset 0 0 30px rgba(0,0,0,.5); }
+  .script-box-header { display:flex; align-items:center; justify-content:space-between; padding:12px 20px; background:rgba(7,5,15,.95); border-bottom:1px solid rgba(139,0,0,.2); }
+  .script-box-title { font-family:'Share Tech Mono',monospace; font-size:10px; letter-spacing:4px; color:var(--crimson); text-transform:uppercase; }
+  .copy-btn { display:flex; align-items:center; gap:7px; background:rgba(139,0,0,.18); border:1px solid rgba(139,0,0,.4); border-radius:1px; padding:7px 18px; font-family:'Share Tech Mono',monospace; font-size:10px; letter-spacing:2px; color:var(--ghost); cursor:none; transition:all .35s; text-transform:uppercase; }
+  .copy-btn:hover { background:rgba(192,0,26,.3); border-color:var(--blood); color:var(--pale); box-shadow:0 0 16px rgba(139,0,0,.35); }
+  .copy-btn.copied { background:rgba(0,90,0,.3); border-color:rgba(0,190,0,.5); color:#90ee90; }
+  .copy-btn svg { width:12px; height:12px; stroke:currentColor; fill:none; stroke-width:2; }
+  .script-code { padding:26px; font-family:'Share Tech Mono',monospace; font-size:12px; color:#c8e6c9; line-height:1.9; overflow-x:auto; white-space:pre; max-height:420px; overflow-y:auto; position:relative; }
+  .script-code::-webkit-scrollbar { width:4px; height:4px; }
+  .script-code::-webkit-scrollbar-thumb { background:rgba(139,0,0,.5); border-radius:2px; }
+
+  /* glitch on code */
+  .script-code { animation:codeFlicker 8s ease-in-out infinite; }
+  @keyframes codeFlicker { 0%,92%,100%{opacity:1} 93%{opacity:.94} 94%{opacity:1} 95%{opacity:.97} }
+
+  /* ─── INNER PAGES ─── */
+  .inner-page { min-height:100vh; padding:130px 28px 90px; max-width:820px; margin:0 auto; }
+  .page-heading { font-family:'Cinzel Decorative',cursive; font-size:clamp(34px,7vw,68px); font-weight:900; color:var(--pale); margin-bottom:14px; text-shadow:0 0 50px rgba(192,0,26,.45); }
+  .page-eyebrow { font-family:'Share Tech Mono',monospace; font-size:10px; letter-spacing:7px; color:var(--crimson); text-transform:uppercase; margin-bottom:22px; }
+  .page-divider { height:1px; background:linear-gradient(to right,var(--crimson),rgba(139,0,0,.3),transparent); margin:30px 0; box-shadow:0 0 8px rgba(139,0,0,.3); }
+
+  /* ─── FAQ ─── */
+  .faq-list { display:flex; flex-direction:column; gap:5px; }
+  .faq-item { border:1px solid rgba(107,90,128,.18); border-radius:1px; overflow:hidden; background:rgba(7,5,15,.75); transition:border-color .3s; }
+  .faq-item:hover, .faq-item.open { border-color:rgba(139,0,0,.35); }
+  .faq-q { width:100%; background:none; border:none; cursor:none; padding:18px 22px; text-align:left; font-family:'Cinzel',serif; font-size:13px; font-weight:600; color:var(--ghost); letter-spacing:1.5px; display:flex; align-items:center; justify-content:space-between; transition:color .3s; }
+  .faq-q:hover { color:var(--pale); }
+  .faq-q .faq-icon { font-size:18px; color:var(--crimson); transition:transform .35s,color .35s; flex-shrink:0; }
+  .faq-item.open .faq-icon { transform:rotate(45deg); color:var(--glow); }
+  .faq-a { max-height:0; overflow:hidden; transition:max-height .4s ease; font-family:'IM Fell English',serif; font-style:italic; font-size:14px; color:var(--mist); line-height:1.85; }
+  .faq-a-inner { padding:14px 22px 20px; border-top:1px solid rgba(139,0,0,.12); }
+  .faq-item.open .faq-a { max-height:320px; }
+
+  /* ─── SOCIALS ─── */
+  .socials-grid { display:flex; flex-direction:column; gap:16px; margin-top:34px; }
+  .social-card { display:flex; align-items:center; gap:22px; padding:22px 28px; background:rgba(7,5,15,.8); border:1px solid rgba(107,90,128,.18); border-radius:1px; text-decoration:none; transition:all .35s; cursor:none; position:relative; overflow:hidden; }
+  .social-card::before { content:''; position:absolute; left:0; top:0; bottom:0; width:2px; background:linear-gradient(to bottom,transparent,rgba(139,0,0,.6),transparent); opacity:0; transition:opacity .3s; }
+  .social-card:hover { border-color:rgba(139,0,0,.45); transform:translateX(8px); box-shadow:0 0 40px rgba(139,0,0,.12); }
+  .social-card:hover::before { opacity:1; }
+  .social-icon { width:50px; height:50px; border-radius:50%; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .social-icon svg { width:24px; height:24px; }
+  .social-info { flex:1; }
+  .social-name { font-family:'Cinzel',serif; font-size:14px; font-weight:700; color:var(--pale); letter-spacing:2px; margin-bottom:5px; }
+  .social-handle { font-family:'Share Tech Mono',monospace; font-size:11px; color:var(--mist); letter-spacing:1px; }
+  .social-arrow { font-size:20px; color:var(--crimson); opacity:.5; transition:all .3s; }
+  .social-card:hover .social-arrow { opacity:1; transform:translateX(4px); }
+  .social-coming { font-family:'Share Tech Mono',monospace; font-size:10px; letter-spacing:3px; color:var(--dim); text-transform:uppercase; }
+
+  /* ─── EMPTY ─── */
+  .empty-state { text-align:center; padding:70px 20px; display:none; }
+  .empty-state.show { display:block; }
+  .empty-state p { font-family:'IM Fell English',serif; font-style:italic; color:var(--mist); font-size:17px; }
+
+  /* ─── TOAST ─── */
+  .toast { position:fixed; bottom:32px; left:50%; transform:translateX(-50%) translateY(20px); background:rgba(7,5,15,.97); border:1px solid rgba(140,0,220,.5); border-radius:1px; padding:12px 24px; font-family:'Share Tech Mono',monospace; font-size:11px; letter-spacing:2px; color:var(--pale); z-index:9000; opacity:0; pointer-events:none; transition:all .4s; white-space:nowrap; box-shadow:0 0 30px rgba(92,10,138,.4); }
+  .toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+
+  /* ─── PARTICLES ─── */
+  .particle { position:fixed; pointer-events:none; z-index:0; border-radius:50%; animation:floatUp linear infinite; opacity:0; }
+  @keyframes floatUp { 0%{transform:translateY(100vh);opacity:0} 10%{opacity:.5} 90%{opacity:.15} 100%{transform:translateY(-100px) translateX(30px);opacity:0} }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(28px)} to{opacity:1;transform:translateY(0)} }
+  .fade-in { animation:fadeUp .6s ease both; }
+
+  /* ─── SCROLLBAR ─── */
+  ::-webkit-scrollbar { width:4px; }
+  ::-webkit-scrollbar-track { background:var(--black); }
+  ::-webkit-scrollbar-thumb { background:rgba(139,0,0,.45); }
+
+  @media(max-width:600px){
+    .hero-title{font-size:36px}
+    .scripts-section{padding:12px 14px 60px}
+    .scripts-grid{grid-template-columns:1fr}
+    .script-page-content{padding:32px 16px 60px}
+    .inner-page{padding:100px 16px 60px}
+    .inline-filters{flex-direction:column;align-items:stretch;}
+    .inline-filter-group + .inline-filter-group{border-left:none;border-top:1px solid rgba(139,0,0,.2);}
+    .sp-badge-row{flex-direction:column;}
+    .sp-share-wrap{margin-left:0;}
+  }
+</style>
+</head>
+<body>
+
+<!-- LOADING -->
+<div id="loadingScreen">
+  <div class="ls-scan"></div>
+  <div class="ls-sigil-wrap">
+    <svg class="ls-outer" viewBox="0 0 200 200" fill="none">
+      <polygon points="100,6 194,149 12,57 188,57 6,149" stroke="#8b0000" stroke-width=".9" fill="none" opacity=".85"/>
+      <circle cx="100" cy="100" r="93" stroke="#8b0000" stroke-width=".5" fill="none" opacity=".5"/>
+      <circle cx="100" cy="100" r="77" stroke="#5a0000" stroke-width=".3" fill="none" opacity=".6"/>
+      <text x="100" y="13" text-anchor="middle" fill="#8b0000" font-size="9" font-family="serif" opacity=".8">ᚠ</text>
+      <text x="188" y="104" text-anchor="middle" fill="#8b0000" font-size="9" font-family="serif" opacity=".8">ᚢ</text>
+      <text x="12"  y="104" text-anchor="middle" fill="#8b0000" font-size="9" font-family="serif" opacity=".8">ᚱ</text>
+      <text x="100" y="198" text-anchor="middle" fill="#8b0000" font-size="9" font-family="serif" opacity=".8">ᚷ</text>
+    </svg>
+    <div class="ls-mid">
+      <svg viewBox="0 0 120 120" fill="none">
+        <circle cx="60" cy="60" r="55" stroke="#5c0a8a" stroke-width=".6" fill="none" opacity=".7"/>
+        <polygon points="60,8 108,82 14,82" stroke="#5c0a8a" stroke-width=".8" fill="none" opacity=".7"/>
+        <polygon points="60,112 12,38 108,38" stroke="#5c0a8a" stroke-width=".5" fill="none" opacity=".4"/>
+      </svg>
+    </div>
+    <div class="ls-inner-wrap">
+      <svg class="ls-inner" viewBox="0 0 60 60" fill="none">
+        <polygon points="30,3 57,45 5,17 55,17 3,45" stroke="#c0001a" stroke-width="1.1" fill="none" opacity=".9"/>
+        <circle cx="30" cy="30" r="26" stroke="#8b0000" stroke-width=".5" fill="none" opacity=".6"/>
+      </svg>
+    </div>
+    <div class="ls-eye"></div>
+  </div>
+  <div class="ls-title">Psycho Cross</div>
+  <div class="ls-sub">∴ Entering the Vault ∴</div>
+  <div class="ls-bar-wrap"><div class="ls-bar" id="lsBar"></div></div>
+  <div class="ls-percent" id="lsPercent">0%</div>
+</div>
+
+<div class="cursor" id="cursor"></div>
+<div class="cursor-trail" id="cursorTrail"></div>
+<canvas id="rainCanvas"></canvas>
+<div class="bg-noise"></div>
+<div class="bg-hex"></div>
+<div class="bg-vignette"></div>
+<div class="scan-lines"></div>
+<svg class="bg-sigil" viewBox="0 0 200 200" fill="none">
+  <polygon points="100,10 190,145 15,57 185,57 10,145" stroke="#8b0000" stroke-width="0.4" fill="none"/>
+  <circle cx="100" cy="100" r="90" stroke="#8b0000" stroke-width="0.3" fill="none"/>
+  <circle cx="100" cy="100" r="70" stroke="#8b0000" stroke-width="0.2" fill="none"/>
+  <circle cx="100" cy="100" r="50" stroke="#5c0a8a" stroke-width="0.2" fill="none"/>
+</svg>
+<svg class="bg-sigil2" viewBox="0 0 200 200" fill="none">
+  <polygon points="100,10 190,155 10,155" stroke="#5c0a8a" stroke-width="0.4" fill="none" opacity=".8"/>
+  <polygon points="100,190 10,45 190,45" stroke="#5c0a8a" stroke-width="0.3" fill="none" opacity=".6"/>
+</svg>
+
+<div class="menu-overlay" id="menuOverlay" onclick="toggleMenu()"></div>
+<div class="side-menu" id="sideMenu">
+  <a href="#" onclick="showPage('home'); closeMenu(); scrollToTop();">⌂&nbsp; Home</a>
+  <a href="#" onclick="showPage('faq'); closeMenu(); scrollToTop();">✦&nbsp; FAQ</a>
+  <a href="#" onclick="showPage('socials'); closeMenu(); scrollToTop();">◈&nbsp; Socials</a>
+</div>
+
+<nav>
+  <a href="#" class="nav-logo" onclick="showPage('home'); scrollToTop();">
+    <svg class="logo-svg" viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg">
+      <path d="M4,30 C8,22 14,18 20,20 C16,24 14,28 16,32 C12,32 8,32 4,30Z" fill="#8b0000" opacity="0.9"/>
+      <path d="M4,30 C8,38 14,42 20,40 C16,36 14,32 16,32 C12,32 8,32 4,30Z" fill="#5a0000" opacity="0.7"/>
+      <path d="M56,30 C52,22 46,18 40,20 C44,24 46,28 44,32 C48,32 52,32 56,30Z" fill="#8b0000" opacity="0.9"/>
+      <path d="M56,30 C52,38 46,42 40,40 C44,36 46,32 44,32 C48,32 52,32 56,30Z" fill="#5a0000" opacity="0.7"/>
+      <rect x="27" y="12" width="6" height="36" fill="url(#cg)" rx="0.5"/>
+      <rect x="16" y="34" width="28" height="5" fill="url(#cg)" rx="0.5"/>
+      <circle cx="30" cy="36" r="2.5" fill="#ff1a2e" opacity="0.9"/>
+      <circle cx="30" cy="36" r="4.5" fill="none" stroke="#c0001a" stroke-width="0.6" opacity="0.5"/>
+      <defs>
+        <linearGradient id="cg" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#c0001a"/><stop offset="100%" stop-color="#600010"/>
+        </linearGradient>
+      </defs>
+    </svg>
+    <div class="logo-text">Psycho Cross<span>Script Vault</span></div>
+  </a>
+  <div class="nav-right">
+    <a href="https://www.youtube.com/@X3FR" target="_blank" class="yt-btn" title="YouTube">
+      <svg viewBox="0 0 24 24"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
+    </a>
+    <button class="hamburger" id="hamburger" onclick="toggleMenu()">
+      <span></span><span></span><span></span>
+    </button>
+  </div>
+</nav>
+
+<!-- HOME -->
+<div id="page-home" class="page active">
+  <section class="hero">
+    <p class="hero-eyebrow">∴ Script Vault ∴</p>
+    <h1 class="hero-title">Psycho Cross</h1>
+    <p class="hero-sub">Where code meets the occult</p>
+    <div class="hero-rune-row">
+      <span class="hero-rune">ᚠ</span>
+      <span class="hero-rune">✦</span>
+      <span class="hero-rune">ᚱ</span>
+      <span class="hero-rune">†</span>
+      <span class="hero-rune">ᛟ</span>
+    </div>
+    <div class="search-container">
+      <div class="search-wrap">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+        <input class="search-input" type="text" id="searchInput" placeholder="Search the vault..." oninput="filterScripts()">
+      </div>
+      <div class="inline-filters">
+        <div class="inline-filter-group">
+          <span class="custom-label">Access</span>
+          <div class="toggle-group">
+            <button class="toggle-opt active" id="acc-all"  onclick="setAccess('all',this)">All</button>
+            <button class="toggle-opt"        id="acc-free" onclick="setAccess('free',this)">Free</button>
+            <button class="toggle-opt"        id="acc-key"  onclick="setAccess('key',this)">Key</button>
+          </div>
+        </div>
+        <div class="inline-filter-group">
+          <span class="custom-label">Sort By</span>
+          <div class="toggle-group">
+            <button class="toggle-opt active" id="sort-irrelevant" onclick="setSort('irrelevant',this)">Irrelevant</button>
+            <button class="toggle-opt"        id="sort-newest"     onclick="setSort('newest',this)">Newest</button>
+            <button class="toggle-opt"        id="sort-oldest"     onclick="setSort('oldest',this)">Oldest</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="divider">
+    <div class="divider-line"></div>
+    <span class="divider-symbol">✦</span>
+    <div class="divider-line"></div>
+  </div>
+
+  <section class="scripts-section">
+    <p class="section-label">Scripts</p>
+    <div class="scripts-grid" id="scriptsGrid"></div>
+    <div class="empty-state" id="emptyState"><p>No scripts found in the void...</p></div>
+  </section>
+</div>
+
+<!-- FAQ -->
+<div id="page-faq" class="page">
+  <div class="inner-page">
+    <p class="page-eyebrow">∴ Knowledge ∴</p>
+    <h1 class="page-heading">FAQ</h1>
+    <div class="page-divider"></div>
+    <div class="faq-list" id="faqList"></div>
+  </div>
+</div>
+
+<!-- SOCIALS -->
+<div id="page-socials" class="page">
+  <div class="inner-page">
+    <p class="page-eyebrow">∴ Find Us ∴</p>
+    <h1 class="page-heading">Socials</h1>
+    <div class="page-divider"></div>
+    <div class="socials-grid">
+      <a href="https://www.youtube.com/@X3FR" target="_blank" class="social-card">
+        <div class="social-icon" style="background:rgba(255,0,0,.12);border:1px solid rgba(255,0,0,.28);">
+          <svg viewBox="0 0 24 24" fill="#ff4444"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
+        </div>
+        <div class="social-info"><div class="social-name">YouTube</div><div class="social-handle">@X3FR</div></div>
+        <span class="social-arrow">→</span>
+      </a>
+      <div class="social-card" style="cursor:default;opacity:.45;">
+        <div class="social-icon" style="background:rgba(0,136,204,.08);border:1px solid rgba(0,136,204,.18);">
+          <svg viewBox="0 0 24 24" fill="#39a0ed"><path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></svg>
+        </div>
+        <div class="social-info"><div class="social-name">Telegram</div><div class="social-coming">Coming soon...</div></div>
+      </div>
+      <div class="social-card" style="cursor:default;opacity:.45;">
+        <div class="social-icon" style="background:rgba(88,101,242,.08);border:1px solid rgba(88,101,242,.18);">
+          <svg viewBox="0 0 24 24" fill="#7289da"><path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057.1 18.079.11 18.1.127 18.113a19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-1.994.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03z"/></svg>
+        </div>
+        <div class="social-info"><div class="social-name">Discord</div><div class="social-coming">Coming soon...</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SCRIPT DETAIL -->
+<div class="script-page" id="scriptPage">
+  <div class="script-page-nav">
+    <button class="back-btn" onclick="closePage()">
+      <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+      Back to Vault
+    </button>
+    <span id="sp-breadcrumb" style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--dim);letter-spacing:2px;margin-left:auto;"></span>
+  </div>
+  <div class="script-page-content" id="scriptPageContent"></div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ─── LOADING ──────────────────────────────────────────────────────
+(function(){
+  const runeChars=['ᚠ','ᚢ','ᚦ','ᚨ','ᚱ','ᚲ','ᚷ','ᚹ','ᚺ','ᚾ','ᛁ','ᛃ','ᛇ','ᛈ','ᛉ','ᛊ','ᛏ','ᛒ','ᛖ','ᛗ','ᛚ','ᛜ','ᛞ','ᛟ','†','✦','⊕','⌖','⍟','☽','✝','⌘','◈','∴','⋆'];
+  const ls=document.getElementById('loadingScreen');
+  for(let i=0;i<32;i++){
+    const r=document.createElement('div'); r.className='ls-rune';
+    r.textContent=runeChars[Math.floor(Math.random()*runeChars.length)];
+    r.style.cssText=`left:${Math.random()*100}%;top:${Math.random()*100}%;font-size:${9+Math.random()*22}px;animation-duration:${4+Math.random()*10}s;animation-delay:${Math.random()*6}s;`;
+    ls.appendChild(r);
+  }
+  const bar=document.getElementById('lsBar'), pct=document.getElementById('lsPercent');
+  let p=0;
+  const iv=setInterval(()=>{
+    const step=p<70?2.2:p<90?1:.3;
+    p=Math.min(p+step,99);
+    bar.style.width=p+'%'; pct.textContent=Math.floor(p)+'%';
+  },28);
+  window.addEventListener('load',()=>{
+    clearInterval(iv); bar.style.width='100%'; pct.textContent='100%';
+    setTimeout(()=>ls.classList.add('hidden'),600);
+  });
+})();
+
+function scrollToTop(){ window.scrollTo({top:0,behavior:'smooth'}); }
+
+// ─── DATA ─────────────────────────────────────────────────────────
+const scripts=[
+  {id:5,title:"fe free emotes all games",desc:"Unlocks free emotes in all games for unlimited animations and gestures.",longDesc:"Free Emotes All Games is a script or tool that allows players to unlock and use emotes across multiple games without restrictions. It enhances gameplay by giving access to a wide range of animations and gestures, making interactions more fun and expressive in different gaming environments.",videoUrl:"https://youtu.be/GWFQWtQvT88?si=N1pdgCtEPsZXnaOn",thumbnail:"https://img.youtube.com/vi/GWFQWtQvT88/hqdefault.jpg",category:["fun","cosmetic"],tags:["free","emotes","fe"],key:false,date:"2025-12-13",latest:true,code:`loadstring(game:HttpGet("https://raw.githubusercontent.com/7yd7/Hub/refs/heads/Branch/GUIS/Emotes.lua"))()`},
+  {id:4,title:"99 nights in the forest godmode",desc:"Gives the player invincibility, making them immune to damage and allowing free exploration without survival risks.",longDesc:"99 Nights in the Forest Godmode Script is a modified gameplay script designed to give the player invincibility during survival sessions in the game. It allows users to ignore damage, avoid threats, and freely explore the environment without the usual survival limitations.",videoUrl:"https://youtu.be/xWS03pBfTGI?si=6L7MeXOgGDkokNuQ",thumbnail:"https://img.youtube.com/vi/xWS03pBfTGI/hqdefault.jpg",category:["inf hp","overpower"],tags:["imortal","invicible","godmode"],key:false,date:"2025-09-21",latest:true,code:`loadstring(game:HttpGet("https://pastefy.app/YOPiOWcb/raw"))()`},
+  {id:3,title:"Roblox Teleport GUI script",desc:"Easy to use Teleport GUI script to get your position, copy coordinates, and teleport to them.",longDesc:"An easy-to-use and super cool Teleport GUI script for Roblox. It features a graphical interface that allows you to get your current X, Y, Z position, copy them, clear them, and teleport to specific coordinates. Credits to x3fr (on YouTube).",videoUrl:"https://youtu.be/VOa_fvK3AAw?si=t8hH2aVM6E-AWCkf",thumbnail:"https://img.youtube.com/vi/VOa_fvK3AAw/hqdefault.jpg",category:["utility","teleport"],tags:["movement","tool","teleport"],key:false,date:"2025-04-22",latest:true,code:`loadstring(game:HttpGet("https://raw.githubusercontent.com/LiarRise/Copy-Location/refs/heads/main/README.md"))()`},
+  {id:2,title:"FLN-X Fling Touch",desc:"Touch fling script for Roblox. Instantly fling players using collision touch mechanics.",longDesc:"FLN-X Fling Touch is a chaotic trolling script designed for Roblox. By touching players, the script applies aggressive fling physics that launch targets across the map. Built for fun, reactions, and absolute destruction in crowded servers.",videoUrl:"https://youtu.be/OMaHgslpcqU?si=yCosD918KRJWyNXP",thumbnail:"https://img.youtube.com/vi/OMaHgslpcqU/hqdefault.jpg",category:["fun","troll","utility"],tags:["Fling","TouchFling","Troll"],key:false,date:"2025-04-22",latest:true,code:`loadstring(game:HttpGet("https://raw.githubusercontent.com/LiarRise/FLN-X/refs/heads/main/README.md"))()`},
+  {id:1,title:"Fake Speed Glitch MM2",desc:"Fake speed glitch script for Murder Mystery 2.",longDesc:"A fake speed glitch script designed for Murder Mystery 2. Creates the appearance of increased movement speed without being a true server-sided speed exploit. Useful for trolling, showcasing movement effects, and making people question their life choices for a few seconds.",videoUrl:"https://youtu.be/HrkJnhhgtZU?si=shTx9r5ybDkOkO_k",thumbnail:"https://img.youtube.com/vi/HrkJnhhgtZU/hqdefault.jpg",category:["utility","fun"],tags:["MM2","Speed","Fake Glitch","Troll"],key:false,date:"2025-04-22",latest:true,code:`loadstring(game:HttpGet("https://raw.githubusercontent.com/LiarRise/Speed/refs/heads/main/README.md"))()`},
+];
+
+const faqs=[
+  {q:"What is Psycho Cross?",a:"Psycho Cross is a script vault — a curated collection of scripts for various platforms, maintained by X3FR. All scripts are tested before release."},
+  {q:"How do I use a script?",a:"Click on any script card to open it, copy the code using the Copy Script button, then paste it into your executor and execute."},
+  {q:"What does 'Key Required' mean?",a:"Some scripts require a key to run. Keys are distributed through our YouTube channel and community. Free scripts have no key requirement."},
+  {q:"Are the scripts safe to use?",a:"All scripts are written and reviewed by us. However, use at your own risk — we are not responsible for any bans or account actions taken by game platforms."},
+  {q:"How do I get notified about new scripts?",a:"Subscribe to our YouTube channel @X3FR and join our socials (Telegram & Discord coming soon) to get notified whenever new scripts drop."},
+  {q:"Can I request a script?",a:"Yes — reach out through our socials once they are live. We consider all suggestions from the community."},
+];
+
+let currentSearch='', currentSort='irrelevant', currentAccess='all';
+
+// ─── DEEP LINK ────────────────────────────────────────────────────
+function getUrlScriptId(){
+  const params=new URLSearchParams(window.location.search);
+  const hash=window.location.hash; // #script-3
+  if(params.get('script')) return parseInt(params.get('script'));
+  if(hash.startsWith('#script-')) return parseInt(hash.replace('#script-',''));
+  return null;
+}
+
+function setUrlScriptId(id){
+  const url=new URL(window.location.href);
+  if(id===null){ url.searchParams.delete('script'); url.hash=''; }
+  else { url.searchParams.set('script',id); url.hash=''; }
+  history.replaceState({},'',url.toString());
+}
+
+// ─── RAIN ─────────────────────────────────────────────────────────
+const canvas=document.getElementById('rainCanvas');
+const ctx=canvas.getContext('2d');
+let drops=[];
+function resizeCanvas(){ canvas.width=window.innerWidth; canvas.height=window.innerHeight; }
+resizeCanvas(); window.addEventListener('resize',resizeCanvas);
+function drawCross(x,y,size,alpha){
+  ctx.save(); ctx.globalAlpha=alpha; ctx.strokeStyle='#8b0000'; ctx.lineWidth=size*.17; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(x,y-size*.5); ctx.lineTo(x,y+size*.5); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x-size*.35,y+size*.15); ctx.lineTo(x+size*.35,y+size*.15); ctx.stroke();
+  ctx.restore();
+}
+function createDrop(){
+  const type=Math.random()<.5?'blood':'cross';
+  return{x:Math.random()*window.innerWidth,y:-20,speed:1.1+Math.random()*2.6,size:type==='cross'?8+Math.random()*14:3+Math.random()*6,alpha:.1+Math.random()*.3,sway:(Math.random()-.5)*.55,swayOffset:Math.random()*Math.PI*2,type,trail:[]};
+}
+for(let i=0;i<65;i++){const d=createDrop();d.y=Math.random()*window.innerHeight;drops.push(d);}
+function animateRain(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  if(drops.length<85&&Math.random()<.38) drops.push(createDrop());
+  for(let i=drops.length-1;i>=0;i--){
+    const d=drops[i]; d.swayOffset+=.013; d.x+=Math.sin(d.swayOffset)*d.sway; d.y+=d.speed;
+    if(d.type==='blood'){
+      d.trail.push({x:d.x,y:d.y}); if(d.trail.length>14) d.trail.shift();
+      for(let t=0;t<d.trail.length-1;t++){
+        const prog=t/d.trail.length;
+        ctx.save(); ctx.globalAlpha=d.alpha*prog*.45; ctx.strokeStyle='#8b0000'; ctx.lineWidth=d.size*.28*prog; ctx.lineCap='round';
+        ctx.beginPath(); ctx.moveTo(d.trail[t].x,d.trail[t].y); ctx.lineTo(d.trail[t+1].x,d.trail[t+1].y); ctx.stroke(); ctx.restore();
+      }
+      ctx.save(); ctx.globalAlpha=d.alpha; ctx.fillStyle='#c0001a'; ctx.shadowColor='#ff0000'; ctx.shadowBlur=5;
+      ctx.beginPath(); ctx.arc(d.x,d.y,d.size*.5,0,Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(d.x-d.size*.4,d.y); ctx.quadraticCurveTo(d.x,d.y-d.size*1.5,d.x+d.size*.4,d.y); ctx.fillStyle='rgba(192,0,26,0.45)'; ctx.fill();
+      ctx.restore();
+    } else {
+      ctx.save(); ctx.translate(d.x,d.y); ctx.rotate(Math.sin(d.swayOffset*.3)*.15); ctx.translate(-d.x,-d.y);
+      drawCross(d.x,d.y,d.size,d.alpha); ctx.restore();
+    }
+    if(d.y>window.innerHeight+30) drops.splice(i,1);
+  }
+  requestAnimationFrame(animateRain);
+}
+animateRain();
+
+// ─── CURSOR ───────────────────────────────────────────────────────
+const cursor=document.getElementById('cursor'), cursorTrail=document.getElementById('cursorTrail');
+let mx=0,my=0;
+document.addEventListener('mousemove',e=>{
+  mx=e.clientX; my=e.clientY;
+  cursor.style.left=mx+'px'; cursor.style.top=my+'px';
+  cursorTrail.style.left=mx+'px'; cursorTrail.style.top=my+'px';
+});
+document.addEventListener('mousedown',()=>cursor.style.transform='translate(-50%,-50%) scale(.7)');
+document.addEventListener('mouseup',()=>cursor.style.transform='translate(-50%,-50%) scale(1)');
+
+// ─── PARTICLES ────────────────────────────────────────────────────
+for(let i=0;i<20;i++){
+  const p=document.createElement('div'); p.className='particle';
+  p.style.cssText=`left:${Math.random()*100}vw;width:${1+Math.random()*2.5}px;height:${1+Math.random()*2.5}px;background:hsl(0,80%,${18+Math.random()*18}%);animation-duration:${9+Math.random()*16}s;animation-delay:${Math.random()*12}s;`;
+  document.body.appendChild(p);
+}
+
+// ─── ROUTING ──────────────────────────────────────────────────────
+function showPage(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+}
+function toggleMenu(){ document.getElementById('sideMenu').classList.toggle('open'); document.getElementById('hamburger').classList.toggle('open'); document.getElementById('menuOverlay').classList.toggle('open'); }
+function closeMenu(){ document.getElementById('sideMenu').classList.remove('open'); document.getElementById('hamburger').classList.remove('open'); document.getElementById('menuOverlay').classList.remove('open'); }
+
+// ─── TOAST ────────────────────────────────────────────────────────
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2800);
+}
+
+// ─── CARDS ────────────────────────────────────────────────────────
+function renderCards(){
+  const grid=document.getElementById('scriptsGrid');
+  let data=[...scripts];
+  if(currentSearch){ const q=currentSearch.toLowerCase(); data=data.filter(s=>s.title.toLowerCase().includes(q)||s.desc.toLowerCase().includes(q)||s.tags.some(t=>t.toLowerCase().includes(q))); }
+  if(currentAccess==='free') data=data.filter(s=>!s.key);
+  if(currentAccess==='key')  data=data.filter(s=>s.key);
+  if(currentSort==='newest')     data.sort((a,b)=>new Date(b.date)-new Date(a.date));
+  if(currentSort==='oldest')     data.sort((a,b)=>new Date(a.date)-new Date(b.date));
+  if(currentSort==='irrelevant') data.sort((a,b)=>b.id-a.id);
+  grid.innerHTML='';
+  document.getElementById('emptyState').classList.toggle('show',data.length===0);
+  data.forEach((s,i)=>{
+    const card=document.createElement('div'); card.className='script-card fade-in'; card.style.animationDelay=(i*.08)+'s';
+    const tagsHtml=s.tags.map(t=>`<span class="card-tag">${t}</span>`).join('');
+    const badgeHtml=s.key?`<span class="card-badge">🔑 Key</span>`:`<span class="card-badge free">Free</span>`;
+    const latestBadge=s.latest?`<span class="card-badge latest" style="right:auto;left:10px;">✦ Latest</span>`:'';
+    card.innerHTML=`
+<div class="card-video-wrap" onclick="openVideoUrl('${s.videoUrl}')">
+  <img src="${s.thumbnail||''}" alt="${s.title}">
+  <div class="play-overlay"><div class="play-icon"><svg viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg></div></div>
+  ${badgeHtml}${latestBadge}
+</div>
+<div class="card-body">
+  <h3 class="card-title">${s.title}</h3>
+  <p class="card-desc">${s.desc}</p>
+  <div class="card-tags">${tagsHtml}</div>
+</div>
+<div class="card-footer">
+  <span class="card-meta">${s.date}</span>
+  <button class="open-btn" onclick="openScript(${s.id})">Open →</button>
+</div>`;
+    grid.appendChild(card);
+  });
+}
+
+function filterScripts(){ currentSearch=document.getElementById('searchInput').value; renderCards(); }
+function setSort(s,btn){ currentSort=s; document.querySelectorAll('#sort-irrelevant,#sort-newest,#sort-oldest').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); renderCards(); }
+function setAccess(a,btn){ currentAccess=a; document.querySelectorAll('#acc-all,#acc-free,#acc-key').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); renderCards(); }
+function openVideoUrl(url){ window.open(url,'_blank'); }
+
+// ─── SCRIPT DETAIL + DEEP LINK ────────────────────────────────────
+function openScript(id){
+  const s=scripts.find(x=>x.id===id); if(!s) return;
+  const badgeHtml=s.key?`<span class="card-badge" style="position:relative;top:auto;right:auto;">🔑 Key Required</span>`:`<span class="card-badge free" style="position:relative;top:auto;right:auto;">Free</span>`;
+  const featureItems=s.tags.map(t=>`<li>${t}</li>`).join('');
+  document.getElementById('scriptPageContent').innerHTML=`
+<h1 class="sp-title">${s.title}</h1>
+<div class="sp-badge-row">
+  ${badgeHtml}
+  <div class="sp-share-wrap">
+    <button class="share-btn" id="shareBtn" onclick="shareScript(${s.id})">◈ Share Link</button>
+  </div>
+</div>
+<p class="sp-desc">${s.longDesc}</p>
+<div class="sp-features">
+  <p class="sp-features-title">Features</p>
+  <ul>${featureItems}</ul>
+</div>
+<div class="script-box">
+  <div class="script-box-header">
+    <span class="script-box-title">∴ Script Source</span>
+    <button class="copy-btn" id="copyBtn" onclick="copyScript(${s.id})">
+      <svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      Copy Script
+    </button>
+  </div>
+  <pre class="script-code">${escapeHtml(s.code)}</pre>
+</div>`;
+  document.getElementById('sp-breadcrumb').textContent=`VAULT / ${s.title.toUpperCase()}`;
+  const page=document.getElementById('scriptPage'); page.classList.add('open'); page.scrollTop=0;
+  document.getElementById('page-home').style.overflow='hidden';
+  // update URL
+  setUrlScriptId(id);
+}
+
+function closePage(){
+  document.getElementById('scriptPage').classList.remove('open');
+  document.getElementById('page-home').style.overflow='';
+  setUrlScriptId(null);
+}
+
+function shareScript(id){
+  const url=new URL(window.location.href);
+  url.searchParams.set('script',id);
+  url.hash='';
+  const shareUrl=url.toString();
+  const ta=document.createElement('textarea'); ta.value=shareUrl; ta.style.cssText='position:fixed;opacity:0;'; document.body.appendChild(ta); ta.focus(); ta.select();
+  try{ document.execCommand('copy'); }catch(e){}
+  document.body.removeChild(ta);
+  const btn=document.getElementById('shareBtn');
+  if(btn){ btn.textContent='✦ Copied!'; btn.classList.add('copied'); setTimeout(()=>{ btn.textContent='◈ Share Link'; btn.classList.remove('copied'); },2500); }
+  showToast('∴ Link copied to clipboard ∴');
+}
+
+function escapeHtml(str){ return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function copyScript(id){
+  const s=scripts.find(x=>x.id===id); if(!s) return;
+  const text=s.code.replace(/\\n/g,'\n');
+  const ta=document.createElement('textarea'); ta.value=text; ta.style.cssText='position:fixed;opacity:0;'; document.body.appendChild(ta); ta.focus(); ta.select();
+  try{
+    document.execCommand('copy');
+    const btn=document.getElementById('copyBtn'); btn.classList.add('copied');
+    btn.innerHTML=`<svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>Copied!`;
+    setTimeout(()=>{ btn.classList.remove('copied'); btn.innerHTML=`<svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Copy Script`; },2600);
+  }catch(e){ alert('Copy failed'); }
+  document.body.removeChild(ta);
+}
+
+// ─── FAQ ──────────────────────────────────────────────────────────
+function buildFAQ(){
+  const list=document.getElementById('faqList');
+  faqs.forEach((f,i)=>{
+    const item=document.createElement('div'); item.className='faq-item';
+    item.innerHTML=`<button class="faq-q" onclick="toggleFAQ(${i})">${f.q}<span class="faq-icon">+</span></button><div class="faq-a"><div class="faq-a-inner">${f.a}</div></div>`;
+    list.appendChild(item);
+  });
+}
+function toggleFAQ(i){ document.querySelectorAll('.faq-item')[i].classList.toggle('open'); }
+
+// ─── INIT ─────────────────────────────────────────────────────────
+renderCards();
+buildFAQ();
+
+// Check deep link after load
+window.addEventListener('load',()=>{
+  const deepId=getUrlScriptId();
+  if(deepId!==null){
+    const s=scripts.find(x=>x.id===deepId);
+    if(s){ setTimeout(()=>openScript(deepId),700); }
+  }
+});
+</script>
+</body>
+</html>
